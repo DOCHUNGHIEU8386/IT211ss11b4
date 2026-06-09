@@ -1,0 +1,372 @@
+1. Vì sao dự án có thể đạt Line Coverage cao nhưng vẫn còn nhiều bug logic?
+Line Coverage (độ bao phủ dòng lệnh) chỉ đo xem bao nhiêu dòng code đã được thực thi ít nhất một lần khi chạy test.
+Ví dụ:
+if (age >= 18) {    allowAccess();} else {    denyAccess();}
+Nếu bộ test chỉ kiểm tra:
+checkAge(20);
+thì:
+
+
+Dòng if (age >= 18) được chạy
+
+
+Dòng allowAccess() được chạy
+
+
+=> Công cụ coverage có thể đánh dấu phần lớn đoạn code đã được thực thi.
+Nhưng:
+
+
+Nhánh else chưa từng được kiểm tra
+
+
+Không biết logic từ chối hoạt động đúng hay không
+
+
+Nếu denyAccess() chứa bug thì test vẫn pass
+
+
+Điều này cho thấy:
+
+Line Coverage cao không đồng nghĩa với việc mọi logic nghiệp vụ đã được kiểm thử đầy đủ.
+
+
+Các nguyên nhân phổ biến khiến Line Coverage cao nhưng vẫn còn bug
+a. Test chỉ chạy qua code chứ không kiểm tra đầy đủ kết quả
+Ví dụ:
+def calculate_discount(price, vip):    if vip:        return price * 0.8    return price
+Test:
+calculate_discount(100, True)
+Dòng code được chạy nhưng nếu test không assert đúng kết quả:
+assert calculate_discount(100, True) == 80
+thì bug logic vẫn có thể lọt qua.
+
+b. Chỉ kiểm thử “happy path”
+Đội phát triển thường tập trung vào luồng thành công:
+
+
+đăng nhập đúng
+
+
+thanh toán thành công
+
+
+dữ liệu hợp lệ
+
+
+Nhưng bỏ sót:
+
+
+dữ liệu null
+
+
+dữ liệu âm
+
+
+quyền truy cập sai
+
+
+timeout
+
+
+exception
+
+
+điều kiện biên
+
+
+Trong thực tế, bug logic thường nằm ở các trường hợp thất bại hoặc biên.
+
+c. Không kiểm thử đầy đủ các nhánh điều kiện
+Một câu lệnh if/else có nhiều hướng xử lý khác nhau.
+Nếu chỉ test một hướng:
+
+
+Line Coverage vẫn có thể cao
+
+
+Nhưng logic còn lại chưa được xác minh
+
+
+Đây là nguyên nhân lớn nhất dẫn tới bug staging dù coverage cao.
+
+d. Vòng lặp chưa được kiểm thử đầy đủ
+Ví dụ:
+for (Item item : items) {    process(item);}
+Nếu test chỉ dùng danh sách có 1 phần tử:
+
+
+vòng lặp được tính là đã chạy
+
+
+coverage tăng
+
+
+Nhưng chưa test:
+
+
+danh sách rỗng
+
+
+nhiều phần tử
+
+
+dữ liệu lỗi giữa vòng lặp
+
+
+
+e. Khối try-catch chưa được kiểm thử exception
+Ví dụ:
+try {    paymentService.pay();} catch (Exception e) {    rollback();}
+Nếu test chỉ chạy trường hợp thành công:
+
+
+try được cover
+
+
+nhưng catch chưa từng chạy
+
+
+Trong staging, khi lỗi thật xảy ra:
+
+
+rollback có thể lỗi
+
+
+dữ liệu có thể sai lệch
+
+
+
+2. Phân biệt Line Coverage và Branch Coverage
+Tiêu chíLine CoverageBranch CoverageMục tiêuĐo số dòng code được thực thiĐo số nhánh logic được kiểm thửTập trung vàoDòng lệnhLuồng điều khiểnQuan tâm if/else?Không đầy đủCóPhát hiện lỗi logicHạn chếTốt hơn nhiềuDễ đạt % cao?CóKhó hơnÝ nghĩa thực tếChỉ biết code đã chạyBiết các hướng xử lý đã được test
+
+Ví dụ đơn giản
+if (score >= 5) {    pass();} else {    fail();}
+Nếu chỉ test:
+check(8);
+Line Coverage
+
+
+dòng if chạy
+
+
+dòng pass() chạy
+
+
+Coverage có thể khá cao.
+Branch Coverage
+
+
+nhánh TRUE đã test
+
+
+nhánh FALSE chưa test
+
+
+=> Branch Coverage phát hiện thiếu sót ngay lập tức.
+
+3. Vì sao Branch Coverage quan trọng hơn trong việc phát hiện bug logic?
+Bug logic thường xuất hiện ở:
+
+
+nhánh else
+
+
+điều kiện biên
+
+
+xử lý lỗi
+
+
+exception
+
+
+default case của switch
+
+
+vòng lặp không chạy
+
+
+vòng lặp chạy nhiều lần
+
+
+Trong khi đó:
+
+Branch Coverage buộc tester phải kiểm thử tất cả các hướng xử lý có thể xảy ra.
+
+Điều này giúp:
+
+
+phát hiện logic sai
+
+
+phát hiện điều kiện thiếu
+
+
+giảm bug staging
+
+
+tăng độ tin cậy nghiệp vụ
+
+
+
+Ví dụ thực tế trong hệ thống quản lý đơn hàng
+if (stock >= quantity) {    stock -= quantity;    createOrder();} else {    throw new OutOfStockException();}
+Nếu chỉ test trường hợp còn hàng:
+create(5);
+thì:
+
+
+Line Coverage cao
+
+
+Nhưng chưa biết hệ thống xử lý thiếu hàng đúng chưa
+
+
+Khi staging:
+
+
+khách mua vượt tồn kho
+
+
+hệ thống oversell
+
+
+=> Đây chính là bug logic do thiếu Branch Coverage.
+
+4. Ví dụ minh họa
+Ví dụ 1 — if/else
+Mã nguồn
+public double calculateShipping(double total) {    if (total >= 100) {        return 0;    } else {        return 20;    }}
+
+Bộ test hiện tại
+@Testvoid testFreeShipping() {    calculateShipping(150);}
+
+Vấn đề
+Test chỉ kiểm tra:
+
+
+đơn hàng >= 100
+
+
+Nhưng chưa kiểm tra:
+
+
+đơn hàng < 100
+
+
+Nếu developer viết sai:
+return 200;
+ở nhánh else thì test vẫn pass.
+
+Line Coverage
+
+
+Dòng if được chạy
+
+
+Dòng return 0 được chạy
+
+
+Coverage có thể rất cao.
+
+Branch Coverage
+Branch Coverage sẽ báo:
+
+
+TRUE branch: đã test
+
+
+FALSE branch: chưa test
+
+
+=> ép đội QA/dev phải viết thêm test:
+@Testvoid testNormalShipping() {    assertEquals(20, calculateShipping(50));}
+
+Ví dụ 2 — try/catch
+Mã nguồn
+def withdraw(balance, amount):    try:        if amount > balance:            raise Exception("Not enough money")        return balance - amount    except Exception:        return -1
+
+Bộ test hiện tại
+withdraw(100, 50)
+
+Vấn đề
+Test chỉ kiểm tra trường hợp hợp lệ.
+Nhưng chưa test:
+withdraw(100, 200)
+Nếu phần catch xử lý sai:
+return 999
+thì bug vẫn lọt.
+
+Line Coverage
+
+
+khối try được chạy
+
+
+nhiều dòng đã được cover
+
+
+Coverage vẫn cao.
+
+Branch Coverage
+Branch Coverage sẽ phát hiện:
+
+
+luồng exception chưa được kiểm thử
+
+
+=> yêu cầu thêm test cho nhánh lỗi.
+
+Kết luận
+Một dự án đạt 90% Line Coverage vẫn có thể chứa nhiều bug logic vì:
+
+
+Line Coverage chỉ xác nhận rằng code đã được chạy
+
+
+Không đảm bảo mọi hướng xử lý đã được kiểm thử
+
+
+Không đảm bảo các tình huống thất bại hoặc điều kiện biên được xác minh
+
+
+Trong khi đó:
+
+Branch Coverage phản ánh chính xác hơn mức độ kiểm thử logic nghiệp vụ.
+
+Việc theo dõi Branch Coverage giúp:
+
+
+giảm bug staging
+
+
+phát hiện sớm lỗi logic
+
+
+đảm bảo tất cả nhánh xử lý được kiểm thử
+
+
+nâng cao chất lượng hệ thống
+
+
+Đối với các hệ thống nghiệp vụ như “Hệ thống Quản lý Đơn hàng”, Branch Coverage đặc biệt quan trọng vì phần lớn lỗi nghiêm trọng thường xuất hiện ở:
+
+
+xử lý thiếu hàng
+
+
+điều kiện thanh toán
+
+
+phân quyền
+
+
+rollback transaction
+
+
+exception handling
+
+
+điều kiện biên dữ liệu
+
